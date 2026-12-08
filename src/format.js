@@ -227,7 +227,7 @@ export function check(lv){
   {const rc=String(lv.RefillColors||'');[...rc].forEach(k=>{if(!colors.includes(k))bad(`RefillColors: "${k}" is not in Colors.`);});
    if(rc&&rc.length<2)warn('RefillColors has fewer than 2 colors: new cubes cannot make lines of 3 without a ready match.');}
   if(isNum(lv.WallStartVisibleRows)&&isNum(lv.LoseDepthCells)&&lv.WallStartVisibleRows>=lv.LoseDepthCells)bad('The wall starts at or past the red line.');
-  if(colors.length<4)warn('Fewer than 4 colors: the GDD keeps at least 4 colors on the board.');
+  if(colors.length<3)warn('Fewer than 3 colors: levels keep at least 3 colors on the board.');
   if(![0,1,2].includes(lv.Difficulty))warn(`Difficulty is ${lv.Difficulty}; the tool knows 0 Normal, 1 Hard, 2 Super hard.`);
   return out;
 }
