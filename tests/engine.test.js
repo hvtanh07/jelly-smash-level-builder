@@ -86,6 +86,12 @@ describe('rules',()=>{
     // cols 0-2 cleared: col 0 (top hole only) and col 1 refill from the top, col 2 (hole at row 2) is fed from col 1 diagonally
     expect([3,4,5].flatMap(r=>[0,1,2].map(c=>G.cells[r][c].kind))).not.toContain('empty');
   });
+  it('RefillFromView: only the colors of the ants in view, no 4-color minimum',()=>{
+    const rows=[...Array(20).fill('RRYY'),'BBGG','GGBB'],o={WallRows:rows,WallHp:rows.map(()=>'1111'),WallStartVisibleRows:2};
+    const G=newGame(mini({...o,RefillFromView:1}),{seed:5});settle(G);
+    expect([...spawnWeights(G).keys()].sort()).toEqual(['B','G']);
+    const G2=newGame(mini(o),{seed:5});settle(G2);expect(spawnWeights(G2).size).toBeGreaterThanOrEqual(4);
+  });
   it('RefillColors: new cubes only get the listed colors',()=>{
     const G=newGame(mini({RefillColors:'BY'}),{seed:5});settle(G);
     const w=spawnWeights(G);expect([...w.keys()].sort()).toEqual(['B','Y']);

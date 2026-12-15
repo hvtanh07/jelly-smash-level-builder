@@ -92,11 +92,14 @@ export const refillLimit=G=>{const s=String(G.lv.RefillColors||'');return s?new 
 const allowedCols=(G,cols)=>{const lim=refillLimit(G);return lim?new Set([...cols].filter(k=>lim.has(k))):cols;};
 export function spawnWeights(G){
   const lim=refillLimit(G);
-  const onGrid=new Set();for(const a of G.ants)if(a.alive&&!a.queen)onGrid.add(a.color);
+  const onGrid=new Set(),fromView=!!+G.lv.RefillFromView;
+  // RefillFromView: only colors of ants inside the view (top of view to the red line); falls back to the whole wall
+  if(fromView){const d=+G.lv.LoseDepthCells;for(const a of G.ants)if(a.alive&&!a.queen){const y=antCenterY(G,a);if(y>=0&&y<=d)onGrid.add(a.color);}}
+  if(!onGrid.size)for(const a of G.ants)if(a.alive&&!a.queen)onGrid.add(a.color);
   let cols;
   if(lim)cols=[...lim];
   else{cols=palette(G).filter(k=>onGrid.has(k));
-    for(const k of palette(G))if(cols.length<4&&!cols.includes(k))cols.push(k);}   // at least 4 colors on the board
+    if(!fromView)for(const k of palette(G))if(cols.length<4&&!cols.includes(k))cols.push(k);}   // at least 4 colors on the board (not with RefillFromView)
   if(!cols.length)cols.push('R','B','G','Y');
   const share=Math.min(1,Math.max(0,+G.lv.RefillFrontShare||0)),w=new Map();
   cols.forEach(k=>w.set(k,(1-share)/cols.length));

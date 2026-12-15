@@ -6,7 +6,7 @@ export const KEYS=['Name','Difficulty','Colors','SlotCount','WallRows','WallHp',
   'BoardRows','BoardElements','TrayBottles','QueenHp','SlotLocks','FireInterval','ShotFlight','SwapSeconds','MatchHold',
   'MatchFlight','FallSeconds','RefillFrontShare'];
 // tool keys the game file does not have yet; written only when set
-export const OPTIONAL_KEYS=['RefillColors','SlotLockColors'];
+export const OPTIONAL_KEYS=['RefillColors','SlotLockColors','RefillFromView'];
 
 /* Cell letters.
    WallRows: a color letter is an ant of that color, Q is a Queen Ant cell (2×2), "." is an empty cell.
@@ -16,6 +16,8 @@ export const OPTIONAL_KEYS=['RefillColors','SlotLockColors'];
    BoardElements: "." nothing, a digit 1–9 is a Chocolate Layer with that HP, "X" a Chocolate Layer with the default HP,
      "T" Jelly Bottle tray (2×2).
    Optional key RefillColors (tool field, written only when set, after the game keys): the only colors new cubes can have.
+   Optional key RefillFromView (written only when set, 1 = on): new cubes only get the colors of the ants in view, with no
+     4-color minimum, so a level can start with few colors and add more as new colors march into view.
    Optional key SlotLockColors (written only when set): one character per slot, a color letter = that locked slot only
      counts down for matches of this color (GDD 1.4, color lock); "." = any cannon counts (old rule). */
 export const PALETTE=[
