@@ -363,7 +363,7 @@ function renderPane(){
       <label class="chk"><input type="checkbox" id="bStarve" ${prefs.chocoStarves?'checked':''}> Below chocolate, trays and holes: cubes slide in diagonally</label>
       <p class="hint">GDD rule (on): no new cubes fall through a blocker; the cells under it fill from the upper-left or upper-right cube. Turn off to compare: those cells refill on their own.</p>
       <h3>Special matches</h3>
-      <p class="hint">GDD 1.2: straight 4 throws Piercing Bombs, T/L throws a Blast Bomb, straight 5+ makes a Rainbow Cannon.</p>
+      <p class="hint">GDD 1.2: straight 4 throws 1 Piercing Bomb, T/L throws a Blast Bomb, straight 5+ makes a Rainbow Cannon.</p>
       <label class="chk"><input type="checkbox" id="bSwapOnly" ${prefs.swapOnlySpecials?'checked':''}> Only the player's swap makes specials (cascades make plain cannons)</label>
       <label class="chk"><input type="checkbox" id="bClearFx" ${prefs.boardClear?'checked':''}> Special matches also clear the board</label>
       <p class="hint">Straight 4 clears its row (horizontal) or column (vertical), T/L clears 1 row + 1 column, straight 5+ clears 5×5. Center = the swapped cube, else the T/L corner or the middle of the line. Only jelly cubes are cleared; they make no cannon.</p>`;

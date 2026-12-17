@@ -145,7 +145,7 @@ export function draw(g,G,L,ui){
 /* turn engine events into popups at screen positions */
 export function eventPops(G,L,ev){
   const at=p=>({x:L.bx0+(p.c+0.5)*L.bc,y:L.boardTop+(p.r+0.5)*L.bc});
-  if(ev.type==='match'&&ev.special){const q=at(ev.at),name={pierce:'Piercing Bombs ×3!',blast:'Blast Bomb!',rainbow:'Rainbow Cannon!'}[ev.special];
+  if(ev.type==='match'&&ev.special){const q=at(ev.at),name={pierce:'Piercing Bomb!',blast:'Blast Bomb!',rainbow:'Rainbow Cannon!'}[ev.special];
     return {...q,text:name,sub:ev.special==='rainbow'?'+'+ev.ammo+(ev.bonus?` (+${ev.bonus} bottle)`:''):ev.hits+' hits',color:'#FFD84D'};}
   if(ev.type==='match'){const q=at(ev.at);return {...q,text:ev.praise,sub:'+'+ev.ammo+(ev.bonus?` (+${ev.bonus} bottle)`:''),color:shade(colorHex(ev.color),0.4)};}
   if(ev.type==='notarget'){const q=at(ev.at);return {...q,text:'No target',color:'#C9B8E8'};}
