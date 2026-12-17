@@ -807,15 +807,15 @@
     "BoardWidth": 9,
     "BoardHeight": 9,
     "BoardRows": [
-      "##GGBGG##",
-      "#BGGBGGB#",
-      "GGBBGBBGG",
-      "GGBBGBBGG",
-      "BBGGBGGBB",
-      "BBGGBGGBB",
-      "GGBBGBBGG",
-      "#GBBGBBG#",
-      "##GGBGG##"
+      "##BBRYY##",
+      "#GYRGYBG#",
+      "RYBBGRGRB",
+      "BRGRYBBRY",
+      "YYGGYYBGB",
+      "RRBBGRGYY",
+      "BGBRGYRBR",
+      "#GRYBBYG#",
+      "##GGRBG##"
     ],
     "BoardElements": [
       ".........",
