@@ -1,7 +1,9 @@
 /* Draws a running game on a canvas, laid out like the game screen (portrait):
    HUD, the ant view with the red line, the cannon slots, then the board. */
 import {colorHex} from './format.js';
-import {rowTop,isFront,inView,BOTTLE_BONUS} from './engine.js';
+import {rowTop,isFront,inView,BOTTLE_BONUS,RAINBOW} from './engine.js';
+const RB=['#E5484D','#F27A1A','#F5C21A','#2FB457','#2F6FEB','#8B4DDB'];
+function rainbowFill(g,x0,y0,x1,y1){const gr=g.createLinearGradient(x0,y0,x1,y1);RB.forEach((c,i)=>gr.addColorStop(i/5,c));return gr;}
 
 export const LW=360;
 const PAD=8,HUD=38,GAP=8,SLOT_H=58;
@@ -81,7 +83,8 @@ export function draw(g,G,L,ui){
     const hex=colorHex(k.color),cx=x+L.sw/2,cy=y+SLOT_H/2,sc=1+0.2*Math.sin((k.pop||0)*Math.PI);
     g.save();g.translate(cx,cy+4);g.scale(sc,sc);g.globalAlpha=k.waiting?0.7:1;
     rr(g,-7,-27,14,24,6);g.fillStyle=shade(hex,-0.25);g.fill();
-    rr(g,-Math.min(24,L.sw/2-3),-6,Math.min(48,L.sw-6),24,10);g.fillStyle=hex;g.fill();
+    const bw=Math.min(48,L.sw-6);rr(g,-Math.min(24,L.sw/2-3),-6,bw,24,10);g.fillStyle=k.special?rainbowFill(g,-bw/2,0,bw/2,0):hex;g.fill();
+    if(k.special){g.lineWidth=2;g.strokeStyle='#fff';g.stroke();}
     rr(g,-14,-1,28,15,7);g.fillStyle='rgba(20,12,40,.8)';g.fill();
     g.globalAlpha=1;label(g,String(k.ammo),0,6.5,13,'#fff');g.restore();
   });
@@ -118,15 +121,20 @@ export function draw(g,G,L,ui){
   });
   // shots
   for(const s of G.shots){const a=G.ants[s.ant],to=antCenter(G,L,a);
-    const from=s.origin.slot!=null?slotCenter(G,L,s.origin.slot):{x:PAD+(s.origin.bomb+0.5)/s.origin.of*(LW-PAD*2),y:L.slotTop+SLOT_H/2};
+    const from=s.origin.slot!=null?slotCenter(G,L,s.origin.slot):s.origin.board?{x:L.bx0+(s.origin.board.c+0.5)*L.bc,y:L.boardTop+(s.origin.board.r+0.5)*L.bc}:{x:PAD+(s.origin.bomb+0.5)/s.origin.of*(LW-PAD*2),y:L.slotTop+SLOT_H/2};
     const p=s.dur?1-Math.max(0,s.t)/s.dur:1;if(s.t>s.dur)continue;
     const e=ease(p),x=lerp(from.x,to.x,e),y=lerp(from.y,to.y,e)-Math.sin(p*Math.PI)*16;
+    if(s.origin.board){g.fillStyle='#2a2033';g.beginPath();g.arc(x,y,6.5,0,Math.PI*2);g.fill();g.fillStyle='#ff5470';g.beginPath();g.arc(x,y,2.5,0,Math.PI*2);g.fill();continue;}
     g.fillStyle=s.color?colorHex(s.color):'#fff';g.beginPath();g.arc(x,y,5,0,Math.PI*2);g.fill();g.strokeStyle='#fff';g.lineWidth=1.5;g.stroke();}
   // match flights
   for(const f of G.flights){const p=f.dur?1-Math.max(0,f.t)/f.dur:1,e=ease(p);
     const from={x:L.bx0+(f.at.c+0.5)*L.bc,y:L.boardTop+(f.at.r+0.5)*L.bc};
     const same=G.slots.findIndex(s=>s.cannon&&s.cannon.color===f.color&&s.cannon.ammo>0),free=same>=0?same:G.slots.findIndex(s=>s.lock===0&&!s.cannon),to=free>=0?slotCenter(G,L,free):{x:LW/2,y:L.slotTop+SLOT_H/2};
-    g.fillStyle=colorHex(f.color);g.beginPath();g.arc(lerp(from.x,to.x,e),lerp(from.y,to.y,e)-Math.sin(p*Math.PI)*30,7,0,Math.PI*2);g.fill();}
+    const fx=lerp(from.x,to.x,e),fy=lerp(from.y,to.y,e)-Math.sin(p*Math.PI)*30;
+    g.fillStyle=f.color===RAINBOW?rainbowFill(g,fx-7,fy,fx+7,fy):colorHex(f.color);g.beginPath();g.arc(fx,fy,7,0,Math.PI*2);g.fill();}
+  // board clear flash
+  for(const f of ui.flashes||[]){const a=Math.max(0,1-f.age/0.45);if(a<=0)continue;g.globalAlpha=a*0.55;g.fillStyle='#fff';
+    for(const [r,c] of f.cells){rr(g,L.bx0+c*L.bc+2,L.boardTop+r*L.bc+2,L.bc-4,L.bc-4,L.bc*0.25);g.fill();}g.globalAlpha=1;}
   // popups
   for(const p of ui.pops){const a=p.age<0.8?1:Math.max(0,1-(p.age-0.8)/0.4);g.globalAlpha=a;
     const y=p.y-p.age*26;if(p.text)label(g,p.text,p.x,y,p.text.length>9?14:18,p.color||'#fff','rgba(20,12,40,.9)');
@@ -137,6 +145,8 @@ export function draw(g,G,L,ui){
 /* turn engine events into popups at screen positions */
 export function eventPops(G,L,ev){
   const at=p=>({x:L.bx0+(p.c+0.5)*L.bc,y:L.boardTop+(p.r+0.5)*L.bc});
+  if(ev.type==='match'&&ev.special){const q=at(ev.at),name={pierce:'Piercing Bombs ×3!',blast:'Blast Bomb!',rainbow:'Rainbow Cannon!'}[ev.special];
+    return {...q,text:name,sub:ev.special==='rainbow'?'+'+ev.ammo+(ev.bonus?` (+${ev.bonus} bottle)`:''):ev.hits+' hits',color:'#FFD84D'};}
   if(ev.type==='match'){const q=at(ev.at);return {...q,text:ev.praise,sub:'+'+ev.ammo+(ev.bonus?` (+${ev.bonus} bottle)`:''),color:shade(colorHex(ev.color),0.4)};}
   if(ev.type==='notarget'){const q=at(ev.at);return {...q,text:'No target',color:'#C9B8E8'};}
   if(ev.type==='lost')return {x:LW/2,y:L.slotTop+SLOT_H/2,text:'Slots full: cannon lost',color:'#FF8AA0'};

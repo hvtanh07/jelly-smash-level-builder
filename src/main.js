@@ -17,7 +17,7 @@ const inFrame=(()=>{try{return window.self!==window.top;}catch(e){return true;}}
 let levels=[],cur=0,tab='level',mode='edit';
 let undo=[],redo=[],lastSnap='';
 let tool='color',brushColor='R',brushHp=1;
-let prefs={chocoLayers:3,chocoStarves:true,botRuns:20,botThink:0.5,zoom:'width'};
+let prefs={chocoLayers:3,chocoStarves:true,boardClear:true,botRuns:20,botThink:0.5,zoom:'width'};
 let chocoBrush='3';
 const L=()=>levels[cur];
 
@@ -361,7 +361,11 @@ function renderPane(){
       <div class="fields">${fld('Default HP for "X"','',num('bLayers',prefs.chocoLayers,'min="1" max="9"'))}</div>
       <p class="hint">Only used for cells still written as "X". Not exported.</p>
       <label class="chk"><input type="checkbox" id="bStarve" ${prefs.chocoStarves?'checked':''}> Below chocolate, trays and holes: cubes slide in diagonally</label>
-      <p class="hint">GDD rule (on): no new cubes fall through a blocker; the cells under it fill from the upper-left or upper-right cube. Turn off to compare: those cells refill on their own.</p>`;
+      <p class="hint">GDD rule (on): no new cubes fall through a blocker; the cells under it fill from the upper-left or upper-right cube. Turn off to compare: those cells refill on their own.</p>
+      <h3>Special matches</h3>
+      <p class="hint">GDD 1.2: straight 4 throws Piercing Bombs, T/L throws a Blast Bomb, straight 5+ makes a Rainbow Cannon.</p>
+      <label class="chk"><input type="checkbox" id="bClearFx" ${prefs.boardClear?'checked':''}> Special matches also clear the board</label>
+      <p class="hint">Straight 4 clears its row (horizontal) or column (vertical), T/L clears 1 row + 1 column, straight 5+ clears 5×5. Center = the swapped cube, else the T/L corner or the middle of the line. Only jelly cubes are cleared; they make no cannon.</p>`;
     $('#bW').addEventListener('change',e=>{resizeBoard(lv,Math.max(3,Math.min(12,+e.target.value||3)),lv.BoardHeight);commit();renderAll();});
     $('#bH').addEventListener('change',e=>{resizeBoard(lv,lv.BoardWidth,Math.max(3,Math.min(12,+e.target.value||3)));commit();renderAll();});
     $('#bMirror').addEventListener('click',()=>{const before=trayMap(lv);lv.BoardRows=lv.BoardRows.map(r=>{const h=Math.floor(r.length/2);return r.slice(0,r.length-h)+[...r.slice(0,h)].reverse().join('');});
@@ -371,6 +375,7 @@ function renderPane(){
     $('#bClear').addEventListener('click',()=>{lv.BoardElements=lv.BoardElements.map(r=>'.'.repeat(r.length));lv.TrayBottles=[];commit();renderAll();});
     $$('[data-tray]').forEach(s=>s.addEventListener('change',e=>{const i=+e.target.dataset.tray,j=+e.target.dataset.b;lv.TrayBottles[i]=setCh(String(lv.TrayBottles[i]||'').padEnd(4,lv.Colors[0]||'R'),j,e.target.value);commit();renderEdit();refreshChecks();}));
     $('#bStarve').addEventListener('change',e=>{prefs.chocoStarves=e.target.checked;savePrefs();});
+    $('#bClearFx').addEventListener('change',e=>{prefs.boardClear=e.target.checked;savePrefs();});
     $('#bLayers').addEventListener('change',e=>{prefs.chocoLayers=Math.max(1,Math.min(9,+e.target.value||3));savePrefs();renderEdit();syncTools();});
   }
   else if(tab==='tuning'){
@@ -473,7 +478,7 @@ function runBot(){
   const tick=()=>{
     if(job!==botJob||!$('#botOut'))return;
     const t0=performance.now();
-    while(res.length<n&&performance.now()-t0<40)res.push(simulate(lv,{seed:1000+res.length,think:prefs.botThink,chocoLayers:prefs.chocoLayers,chocoStarves:prefs.chocoStarves}));
+    while(res.length<n&&performance.now()-t0<40)res.push(simulate(lv,{seed:1000+res.length,think:prefs.botThink,chocoLayers:prefs.chocoLayers,chocoStarves:prefs.chocoStarves,boardClear:prefs.boardClear}));
     const w=res.filter(r=>r.result==='win'),avg=(a,f)=>a.length?a.reduce((s,r)=>s+f(r),0)/a.length:0;
     $('#botOut').innerHTML=`<table class="tally"><tbody>
       <tr><td>Runs</td><td>${res.length}/${n}</td></tr>
@@ -482,7 +487,9 @@ function runBot(){
       <tr><td>Wall cleared (average)</td><td>${Math.round(avg(res,r=>r.cleared)*100)}%</td></tr>
       <tr><td>Matches per run</td><td>${avg(res,r=>r.stats.matches).toFixed(0)}</td></tr>
       <tr><td>Cannons lost to full slots</td><td>${avg(res,r=>r.stats.lost).toFixed(1)}</td></tr>
-      <tr><td>Merges</td><td>${avg(res,r=>r.stats.merges).toFixed(1)}</td></tr></tbody></table>`;
+      <tr><td>Merges</td><td>${avg(res,r=>r.stats.merges).toFixed(1)}</td></tr>
+      <tr><td>Piercing / Blast / Rainbow per run</td><td>${avg(res,r=>r.stats.specials.pierce).toFixed(1)} / ${avg(res,r=>r.stats.specials.blast).toFixed(1)} / ${avg(res,r=>r.stats.specials.rainbow).toFixed(1)}</td></tr>
+      <tr><td>Cubes cleared by specials</td><td>${avg(res,r=>r.stats.cleared).toFixed(0)}</td></tr></tbody></table>`;
     if(res.length<n)setTimeout(tick,0);
   };
   tick();
@@ -490,7 +497,7 @@ function runBot(){
 
 /* ---------- play test ---------- */
 const cv=$('#cv'),ctx=cv.getContext('2d');
-let G=null,GL=null,paused=false,speed=1,auto=false,botWait=0,ui={sel:null,hint:null,pops:[],dark:false},drag=null,idle=0;
+let G=null,GL=null,paused=false,speed=1,auto=false,botWait=0,ui={sel:null,hint:null,pops:[],flashes:[],dark:false},drag=null,idle=0;
 function setMode(m){
   mode=m;$('#modeEdit').setAttribute('aria-pressed',String(m==='edit'));$('#modePlay').setAttribute('aria-pressed',String(m==='play'));
   $$('[data-edit]').forEach(n=>n.hidden=m!=='edit');$$('[data-play]').forEach(n=>n.hidden=m!=='play');
@@ -499,8 +506,8 @@ function setMode(m){
 $('#modeEdit').addEventListener('click',()=>setMode('edit'));
 $('#modePlay').addEventListener('click',()=>{if(check(L()).some(i=>i.lvl==='bad')){toast('This level has errors. Open the Check tab.');tab='check';renderPane();return;}setMode('play');});
 function startGame(){
-  const seed=+$('#pSeed').value;G=newGame(clone(L()),{seed:isFinite(seed)?seed:1,chocoLayers:prefs.chocoLayers,chocoStarves:prefs.chocoStarves});GL=layoutOf(G);
-  ui={sel:null,hint:null,pops:[],dark:false};idle=0;botWait=prefs.botThink;banner();sizeCanvas();syncBoost();
+  const seed=+$('#pSeed').value;G=newGame(clone(L()),{seed:isFinite(seed)?seed:1,chocoLayers:prefs.chocoLayers,chocoStarves:prefs.chocoStarves,boardClear:prefs.boardClear});GL=layoutOf(G);
+  ui={sel:null,hint:null,pops:[],flashes:[],dark:false};idle=0;botWait=prefs.botThink;banner();sizeCanvas();syncBoost();
 }
 function sizeCanvas(){
   if(!G)return;const wrap=$('#playWrap'),r=wrap.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,3);
@@ -534,7 +541,7 @@ function doSwap(a,b){if(G&&canSwap(G,a,b)){trySwap(G,a,b);ui.hint=null;idle=0;}}
 function banner(text,kind){const b=$('#banner');if(!text){b.hidden=true;return;}b.hidden=false;b.className='banner '+(kind||'info');b.innerHTML=text;}
 function statsLine(){
   if(!G)return '';const s=G.stats;
-  return `<span>${G.t.toFixed(1)} s</span><span>Swaps ${s.swaps}</span><span>Matches ${s.matches}</span><span>Cannons ${s.cannons}</span><span>Lost ${s.lost}</span><span>Merges ${s.merges}</span><span>Shots ${s.shots}</span>${G.boost>1?'<span class="hot">speed-up</span>':''}`;
+  return `<span>${G.t.toFixed(1)} s</span><span>Swaps ${s.swaps}</span><span>Matches ${s.matches}</span><span>Cannons ${s.cannons}</span><span>Lost ${s.lost}</span><span>Merges ${s.merges}</span><span>Shots ${s.shots}</span><span>Specials ${s.specials.pierce+s.specials.blast+s.specials.rainbow}</span>${G.boost>1?'<span class="hot">speed-up</span>':''}`;
 }
 let last=performance.now(),statT=0;
 function frame(now){
@@ -545,11 +552,12 @@ function frame(now){
       while(left>1e-6){const h=Math.min(1/60,left);left-=h;
         if(auto&&G.state==='idle'){botWait-=h;if(botWait<=0){const m=botMove(G);if(m)trySwap(G,m[0],m[1]);botWait=prefs.botThink;}}
         step(G,h);
-        for(const ev of G.events){const p=eventPops(G,GL,ev);if(p)ui.pops.push({...p,age:0});}
+        for(const ev of G.events){if(ev.type==='clear')ui.flashes.push({cells:ev.cells,age:0});const p=eventPops(G,GL,ev);if(p)ui.pops.push({...p,age:0});}
         G.events.length=0;
         if(G.over)break;
       }
       for(const p of ui.pops)p.age+=dt;ui.pops=ui.pops.filter(p=>p.age<1.2);
+      for(const f of ui.flashes)f.age+=dt;ui.flashes=ui.flashes.filter(f=>f.age<0.5);
       if(G.state==='idle'){idle+=dt;if(idle>5&&!ui.hint)ui.hint=findMove(G);}
       if(G.over){const s=G.stats,left=G.ants.filter(a=>a.alive).length;
         banner(G.over==='win'?`Win in ${G.t.toFixed(0)} s · ${s.matches} matches · ${s.cannons} cannons · ${s.lost} lost`:`Lose at ${G.t.toFixed(0)} s: an ant reached the red line · ${left}/${G.totalAnts} ants left`,G.over==='win'?'won':'lost');}
