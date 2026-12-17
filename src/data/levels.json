@@ -605,15 +605,15 @@
     "BoardWidth": 9,
     "BoardHeight": 9,
     "BoardRows": [
-      "YYBBYBBYY",
-      "YBYYBYYBY",
+      "##BBYBB##",
+      "##YYBYY##",
       "BYBYBYBYB",
       "BYBBYBBYB",
       "YGGRBRGGY",
       "BYYBYBYYB",
       "BBGRBRGBB",
-      "RGRGBGRGR",
-      "GRBGRGBRG"
+      "##RGBGR##",
+      "##BGRGB##"
     ],
     "BoardElements": [
       ".........",
