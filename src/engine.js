@@ -7,16 +7,26 @@ export function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math
 export const ammoFor=n=>2*n-3;            // GDD 1.2: ammo = 2n − 3
 export const BOTTLE_BONUS=5;               // GDD 1.4 Jelly Bottle
 export const BOMB_AMMO=15;                 // GDD 1.5 Bomb
+export const RAINBOW='*';                  // color of a Rainbow Cannon: hits any ant
+export const PIERCE_BOMBS=3,PIERCE_DEPTH=3; // GDD 1.2 Piercing Bombs: 3 bombs x up to 3 ants
+/* GDD 1.2 Match shapes. Straight = all cubes in one row or one column.
+   line of 3 -> cannon; straight 4 -> Piercing Bombs ('pierce'); T/L (not straight) -> Blast Bomb ('blast');
+   straight 5+ -> Rainbow Cannon ('rainbow'). */
+export function shapeOf(cells){
+  const n=cells.length,oneRow=cells.every(([r])=>r===cells[0][0]),oneCol=cells.every(([,c])=>c===cells[0][1]);
+  if(oneRow||oneCol){if(n<=3)return {kind:null,dir:oneRow?'h':'v'};return {kind:n>=5?'rainbow':'pierce',dir:oneRow?'h':'v'};}
+  return {kind:'blast',dir:null};
+}
 export const praise=n=>n>=10?'Epic':n>=8?'Extreme':n>=6?'Amazing':n>=5?'Great':'';
 
 export function newGame(lv,opt={}){
   const rng=mulberry32(opt.seed==null?(Math.random()*1e9)|0:opt.seed);
   const rows=lv.WallRows||[],R=rows.length,C=Math.max(0,...rows.map(r=>r.length));
-  const G={lv,rng,opt:{chocoLayers:3,chocoStarves:false,...opt},t:0,started:false,over:null,events:[],
+  const G={lv,rng,opt:{chocoLayers:3,chocoStarves:false,...opt,boardClear:opt.boardClear!==false},t:0,started:false,over:null,events:[],
     R,C,wy:+lv.WallStartVisibleRows||0,boost:1,ants:[],cellAnt:[],
     BW:+lv.BoardWidth,BH:+lv.BoardHeight,cells:[],trays:[],state:'idle',timer:0,swapPair:null,holdGroups:null,
     slots:[],flights:[],shots:[],volleys:[],hint:null,goodCols:'',
-    stats:{swaps:0,matches:0,cannons:0,lost:0,lostAmmo:0,merges:0,shots:0,reshuffles:0,boosters:{hand:0,shuffle:0,bomb:0}}};
+    stats:{swaps:0,matches:0,cannons:0,lost:0,lostAmmo:0,merges:0,shots:0,reshuffles:0,boosters:{hand:0,shuffle:0,bomb:0},specials:{pierce:0,blast:0,rainbow:0},cleared:0}};
   // ant wall
   for(let r=0;r<R;r++)G.cellAnt.push(new Array(C).fill(-1));
   const {queens}=findQueens(rows);
@@ -50,7 +60,7 @@ export function newGame(lv,opt={}){
 const bottomRow=a=>a.r+a.h-1;
 export const rowTop=(G,r)=>G.wy-(G.R-r);                 // top edge of wall row r, cells below the view top
 const antCenterY=(G,a)=>rowTop(G,bottomRow(a))+0.5;      // a queen's bottom row sets how low she is
-export const hits=(a,k)=>a.alive&&(a.queen||a.color===k);
+export const hits=(a,k)=>a.alive&&(a.queen||k===RAINBOW||a.color===k);
 export function available(G,k){let n=0;for(const a of G.ants)if(hits(a,k))n+=a.hp-a.pend;return n;}
 function frontOfCol(G,c){for(let r=G.R-1;r>=0;r--){const id=G.cellAnt[r][c];if(id>=0&&G.ants[id].alive)return id;}return -1;}
 export function isFront(G,a){for(let x=a.c;x<a.c+a.w;x++)if(frontOfCol(G,x)!==a.id)return false;return true;}
@@ -238,8 +248,32 @@ export function trySwap(G,a,b){
 }
 
 /* ---------- match resolution ---------- */
-function startHold(G,groups){G.holdGroups=groups;G.state='hold';G.timer=+G.lv.MatchHold||0;
-  groups.forEach(g=>g.cells.forEach(([r,c])=>{G.cells[r][c].dying=true;}));}
+/* Center of a special: the swapped cube when it is in the group, else the crossing cell of a T/L, else the middle of the line */
+function centerOf(G,g,swap){
+  const inG=([r,c])=>g.cells.some(([a,b])=>a===r&&b===c);
+  if(swap){const hit=swap.find(inG);if(hit)return [hit[0],hit[1]];}
+  if(g.shape.kind==='blast'){let best=null,bs=-1;
+    for(const [r,c] of g.cells){const h=g.cells.filter(([a])=>a===r).length,v=g.cells.filter(([,b])=>b===c).length;
+      const s=Math.min(h,v)*10+h+v;if(s>bs){bs=s;best=[r,c];}}
+    return best;}
+  const s=[...g.cells].sort((p,q)=>p[0]-q[0]||p[1]-q[1]);return s[Math.floor((s.length-1)/2)];
+}
+/* Board clear of a special match (2026-12-17, user): straight 4 clears its row (horizontal) or column (vertical),
+   T/L clears 1 row + 1 column through the center, straight 5+ clears 5x5 around the center.
+   Only jelly cubes are cleared; chocolate and trays stay. Cleared cubes make no cannon. */
+function clearArea(G,g){
+  const [r0,c0]=g.center,out=[];const add=(r,c)=>{const x=G.cells[r]&&G.cells[r][c];if(x&&x.kind==='cube')out.push([r,c]);};
+  const k=g.shape.kind;
+  if(k==='pierce'){if(g.shape.dir==='h')for(let c=0;c<G.BW;c++)add(r0,c);else for(let r=0;r<G.BH;r++)add(r,c0);}
+  else if(k==='blast'){for(let c=0;c<G.BW;c++)add(r0,c);for(let r=0;r<G.BH;r++)if(r!==r0)add(r,c0);}
+  else if(k==='rainbow'){for(let r=r0-2;r<=r0+2;r++)for(let c=c0-2;c<=c0+2;c++)add(r,c);}
+  return out;
+}
+function startHold(G,groups,swap){G.holdGroups=groups;G.state='hold';G.timer=+G.lv.MatchHold||0;
+  const inAny=(r,c)=>groups.some(g=>g.cells.some(([a,b])=>a===r&&b===c));
+  for(const g of groups){g.shape=shapeOf(g.cells);g.center=g.shape.kind?centerOf(G,g,swap):null;
+    g.clear=g.shape.kind&&G.opt.boardClear?clearArea(G,g).filter(([r,c])=>!inAny(r,c)):[];}
+  groups.forEach(g=>[...g.cells,...g.clear].forEach(([r,c])=>{G.cells[r][c].dying=true;}));}
 function neighbors(G,cells){
   const out=new Set();
   for(const [r,c] of cells)for(const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]){const nr=r+dr,nc=c+dc;
@@ -260,11 +294,25 @@ function clearGroups(G){
         if(t.bottles.every(b=>b.broken)){t.gone=true;
           for(let y=0;y<2;y++)for(let x=0;x<2;x++)G.cells[t.r+y][t.c+x]={kind:'empty'};}}}
     let sr=0,sc=0;g.cells.forEach(([r,c])=>{sr+=r;sc+=c;G.cells[r][c]={kind:'empty'};});
+    const sp=g.shape?g.shape.kind:null;
+    (g.clear||[]).forEach(([r,c])=>{const x=G.cells[r][c];if(x&&x.kind==='cube'){G.cells[r][c]={kind:'empty'};G.stats.cleared++;}});
     G.stats.matches++;
-    const ammo=ammoFor(n)+bonus,at={r:sr/n,c:sc/n};
-    if(available(G,g.color)<=0){G.events.push({type:'notarget',color:g.color,at});continue;}
-    G.flights.push({color:g.color,ammo,n,t:+G.lv.MatchFlight||0,dur:+G.lv.MatchFlight||0,at});
-    G.events.push({type:'match',color:g.color,n,ammo,bonus,at,praise:praise(n)});
+    const at=g.center?{r:g.center[0],c:g.center[1]}:{r:sr/n,c:sc/n};
+    if(g.clear&&g.clear.length)G.events.push({type:'clear',special:sp,cells:g.clear,at});
+    if(sp==='pierce'||sp==='blast'){   // thrown bombs: no cannon, no ammo (bottle bonus lost), still count a color lock
+      countLocks(G,g.color,'match');
+      if(!aliveAnts(G).length){G.events.push({type:'notarget',color:g.color,at});continue;}
+      G.stats.specials[sp]++;
+      const hitsN=sp==='pierce'?throwPierce(G,at):throwBlast(G,at);
+      G.events.push({type:'match',color:g.color,n,ammo:0,bonus:0,at,special:sp,hits:hitsN});
+      continue;
+    }
+    const rb=sp==='rainbow',fc=rb?RAINBOW:g.color;
+    const ammo=(rb?n:ammoFor(n))+bonus;
+    if(available(G,fc)<=0){G.events.push({type:'notarget',color:g.color,at});continue;}
+    if(rb)G.stats.specials.rainbow++;
+    G.flights.push({color:fc,lockColor:g.color,special:rb?'rainbow':null,ammo,n,t:+G.lv.MatchFlight||0,dur:+G.lv.MatchFlight||0,at});
+    G.events.push({type:'match',color:fc,n,ammo,bonus,at,special:rb?'rainbow':null,praise:rb?'':praise(n)});
   }
   gravity(G);
   G.state='fall';G.timer=+G.lv.FallSeconds||0;
@@ -328,19 +376,20 @@ function countLocks(G,color,kind){
 /* A cannon of a color already in the slots merges into that cannon at once (ammo added), even when the slots are full.
    Otherwise it takes the leftmost free slot; slots full: it is lost. */
 function placeCannon(G,f){
-  countLocks(G,f.color,'match');
+  countLocks(G,f.lockColor||f.color,'match');
   if(available(G,f.color)<=0){G.events.push({type:'notarget',color:f.color,at:f.at});return;}
-  const m=G.slots.findIndex(s=>s.cannon&&s.cannon.color===f.color&&s.cannon.ammo>0);
+  // a Rainbow Cannon never merges, and no cannon merges into it
+  const m=f.special?-1:G.slots.findIndex(s=>s.cannon&&!s.cannon.special&&s.cannon.color===f.color&&s.cannon.ammo>0);
   if(m>=0){const k=G.slots[m].cannon;k.ammo+=f.ammo;k.pop=1;G.stats.merges++;G.events.push({type:'merge',slot:m,color:f.color});countLocks(G,f.color,'enter');return;}
   const i=G.slots.findIndex(s=>s.lock===0&&!s.cannon);
   if(i<0){G.stats.lost++;G.stats.lostAmmo+=f.ammo;G.events.push({type:'lost',color:f.color,ammo:f.ammo});return;}
-  G.slots[i].cannon={color:f.color,ammo:f.ammo,cd:0,id:++G.stats.cannons,pop:1};
+  G.slots[i].cannon={color:f.color,special:f.special||null,ammo:f.ammo,cd:0,id:++G.stats.cannons,pop:1};
   countLocks(G,f.color,'enter');
 }
 // safety net: two cannons of one color in the slots merge into the leftmost
 function mergeSame(G){
   const first=new Map();
-  G.slots.forEach((s,i)=>{const k=s.cannon;if(!k||k.ammo<=0)return;
+  G.slots.forEach((s,i)=>{const k=s.cannon;if(!k||k.ammo<=0||k.special)return;
     if(!first.has(k.color)){first.set(k.color,i);return;}
     const keep=G.slots[first.get(k.color)].cannon;keep.ammo+=k.ammo;keep.pop=1;s.cannon=null;G.stats.merges++;
     G.events.push({type:'merge',slot:first.get(k.color),color:k.color});});
@@ -357,7 +406,7 @@ function updateCannons(G,dt){
     if(available(G,k.color)<=0){G.stats.lostAmmo+=k.ammo;s.cannon=null;return;}   // its color is gone from the wall
     k.cd-=dt;
     if(k.cd<=0){const a=pickTarget(G,k.color);
-      if(a){fireShot(G,a,k.color,{slot:i});k.ammo--;k.cd+=fire;if(k.cd<0)k.cd=0;k.waiting=false;}
+      if(a){fireShot(G,a,k.special?a.color:k.color,{slot:i});k.ammo--;k.cd+=fire;if(k.cd<0)k.cd=0;k.waiting=false;}
       else{k.cd=0;k.waiting=true;}}
     if(k.ammo<=0)s.cannon=null;   // leaves at 0 ammo
   });
@@ -368,6 +417,35 @@ function updateShots(G,dt){
       if(a.hp<=0&&a.alive){a.alive=false;G.events.push({type:'kill',ant:a.id});}
       else if(!a.queen&&a.hp===1&&a.max>1)G.events.push({type:'armor',ant:a.id});
       G.shots.splice(i,1);}}
+}
+/* ---------- thrown bombs (GDD 1.2) ---------- */
+const left=a=>a.alive&&a.hp-a.pend>0;
+/* Piercing Bombs: the front ants in view of the 3 columns whose front ant is lowest (ties random);
+   each bomb hits its target, then the next 2 living ants up the column. Any color, 1 hit = 1 shot. */
+function throwPierce(G,at){
+  const fronts=[];
+  for(let c=0;c<G.C;c++){let a=null;for(let r=G.R-1;r>=0;r--){const id=G.cellAnt[r][c];if(id>=0&&left(G.ants[id])){a=G.ants[id];break;}}
+    if(a&&inView(G,a))fronts.push({c,a,y:bottomRow(a),k:G.rng()});}
+  fronts.sort((p,q)=>q.y-p.y||p.k-q.k);
+  let n=0;const done=new Set();
+  fronts.slice(0,PIERCE_BOMBS).forEach(({c,a},i)=>{
+    let hitN=0;
+    for(let r=bottomRow(a);r>=0&&hitN<PIERCE_DEPTH;r--){const id=G.cellAnt[r][c];if(id<0)continue;const b=G.ants[id];
+      if(!left(b)||done.has(b.id+':'+i))continue;done.add(b.id+':'+i);
+      fireShot(G,b,b.queen?null:b.color,{board:at,bomb:true},hitN*0.06);hitN++;n++;}
+  });
+  return n;
+}
+/* Blast Bomb: a random living ant in view, in the lowest 3 rows that have ants; it and the 8 cells around it take 1 hit each */
+function throwBlast(G,at){
+  const cand=G.ants.filter(a=>left(a)&&inView(G,a));if(!cand.length)return 0;
+  const rows=[...new Set(cand.map(bottomRow))].sort((p,q)=>q-p).slice(0,3);
+  const pool=cand.filter(a=>rows.includes(bottomRow(a))),t=pool[Math.floor(G.rng()*pool.length)];
+  const r0=bottomRow(t),c0=t.c,seen=new Set();let n=0;
+  for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const id=(G.cellAnt[r0+dr]||[])[c0+dc];if(id==null||id<0||seen.has(id))continue;
+    seen.add(id);const b=G.ants[id];if(!left(b))continue;fireShot(G,b,b.queen?null:b.color,{board:at,bomb:true},0);n++;}
+  G.events.push({type:'blast',ant:t.id});
+  return n;
 }
 /* Hand and Bomb shots: any ant of the color, front or not, in view or not, nearest first */
 function volley(G,color,ammo,originX,origin){
@@ -427,7 +505,7 @@ export function step(G,dt){
     if(G.timer<=0){
       if(G.state==='swap'){
         const g=findGroups(G);
-        if(g.length)startHold(G,g);
+        if(g.length)startHold(G,g,G.swapPair);
         else{const [a,b]=G.swapPair;swapCells(G,a,b);G.state='swapback';G.timer=+G.lv.SwapSeconds||0;}
       }else if(G.state==='swapback')G.state='idle';
       else if(G.state==='hold')clearGroups(G);
@@ -470,7 +548,10 @@ export function botMove(G){
     swapCells(G,a,b);const groups=findGroups(G);
     let s=0;
     for(const g of groups){
-      const n=g.cells.length,ammo=ammoFor(n),need=available(G,g.color)-(held.get(g.color)||0);
+      const n=g.cells.length,sp=shapeOf(g.cells).kind;
+      if(sp==='pierce'||sp==='blast'){s+=Math.min(sp==='pierce'?PIERCE_BOMBS*PIERCE_DEPTH:6,aliveAnts(G).length)+2;continue;}
+      if(sp==='rainbow'){s+=free>0?n+4:-2;continue;}
+      const ammo=ammoFor(n),need=available(G,g.color)-(held.get(g.color)||0);
       let bonus=0;for(const [r,c] of neighbors(G,g.cells)){const x=G.cells[r][c];if(!x)continue;
         if(x.kind==='choco')bonus+=1.5;
         if(x.kind==='tray'){const t=G.trays[x.tray];if(t.bottles.some(q=>!q.broken&&q.color===g.color))bonus+=4;}}
@@ -488,7 +569,7 @@ export function botMove(G){
   return bs<0?null:best;
 }
 export function simulate(lv,opt={}){
-  const G=newGame(lv,{seed:opt.seed,chocoLayers:opt.chocoLayers,chocoStarves:opt.chocoStarves});
+  const G=newGame(lv,{seed:opt.seed,chocoLayers:opt.chocoLayers,chocoStarves:opt.chocoStarves,boardClear:opt.boardClear});
   const dt=opt.dt||1/30,maxT=opt.maxTime||900,think=opt.think==null?0.5:opt.think;
   let wait=think;
   while(!G.over&&G.t<maxT){

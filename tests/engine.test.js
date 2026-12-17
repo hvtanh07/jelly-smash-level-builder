@@ -150,3 +150,63 @@ describe('SlotLocks with commas',()=>{
 describe('empty SlotLocks',()=>{
   it('opens every slot',()=>{const G=newGame(mini({SlotLocks:''}),{seed:1});expect(G.slots.map(s=>s.lock)).toEqual([0,0,0,0,0]);});
 });
+
+describe('special matches (GDD 1.2) and board clears',()=>{
+  // a level whose board we paint by hand: 3 colors that never line up on their own
+  const paint=(G,rows)=>rows.forEach((row,r)=>[...row].forEach((k,c)=>{G.cells[r][c]={kind:'cube',color:k};}));
+  const base=['BGYBGY','GYBGYB','YBGYBG','BGYBGY','GYBGYB','YBGYBG'];
+  const big=()=>mini({WallRows:Array(6).fill('RBGYRBGY'),WallHp:Array(6).fill('11111111'),LoseDepthCells:12});
+  const setup=rows=>{const G=newGame(big(),{seed:5});settle(G);G.wy=6;paint(G,rows);return G;};
+  it('shapes: line 3 cannon, straight 4 pierce, straight 5 rainbow, T/L blast',async()=>{
+    const {shapeOf}=await import('../src/engine.js');
+    expect(shapeOf([[0,0],[0,1],[0,2]]).kind).toBe(null);
+    expect(shapeOf([[0,0],[0,1],[0,2],[0,3]])).toEqual({kind:'pierce',dir:'h'});
+    expect(shapeOf([[0,0],[1,0],[2,0],[3,0]])).toEqual({kind:'pierce',dir:'v'});
+    expect(shapeOf([[0,0],[0,1],[0,2],[0,3],[0,4]]).kind).toBe('rainbow');
+    expect(shapeOf([[0,0],[0,1],[0,2],[1,1],[2,1]]).kind).toBe('blast');
+  });
+  it('horizontal straight 4: Piercing Bombs + clears its board row',()=>{
+    const G=setup(['RRYRGY',...base.slice(1)]);G.cells[1][2].color='R';   // swap brings R into row 0: R R R R G Y
+    expect(trySwap(G,[0,2],[1,2])).toBeTruthy();
+    for(let i=0;i<200&&G.state!=='fall';i++)step(G,1/60);
+    expect(G.stats.specials.pierce).toBe(1);
+    expect(G.stats.cleared).toBe(2);           // the 2 other cubes in row 0
+    expect(G.shots.length).toBe(9);            // 3 bombs x 3 ants
+    expect(G.slots.every(s=>!s.cannon)&&G.flights.length===0).toBe(true);
+  });
+  it('vertical straight 4 clears its column',()=>{
+    const G=setup(base);[0,1,3].forEach(r=>G.cells[r][4].color='R');G.cells[2][4].color='B';G.cells[2][5].color='R';
+    expect(trySwap(G,[2,4],[2,5])).toBeTruthy();
+    for(let i=0;i<200&&G.state!=='fall';i++)step(G,1/60);
+    expect(G.stats.specials.pierce).toBe(1);
+    expect(G.stats.cleared).toBe(2);           // rows 4 and 5 of column 4
+  });
+  it('T shape: Blast Bomb + clears 1 row and 1 column through the center',()=>{
+    const G=setup(base);[[0,1],[0,2],[0,3],[1,2],[2,2]].forEach(([r,c])=>G.cells[r][c].color='R');
+    G.state='fall';G.timer=0;step(G,1/60);     // cascade path: no swap, center = T crossing (0,2)
+    for(let i=0;i<200&&G.state!=='fall';i++)step(G,1/60);
+    expect(G.stats.specials.blast).toBe(1);
+    expect(G.stats.cleared).toBe(3+3);         // row 0: cols 0,4,5 ; column 2: rows 3,4,5
+  });
+  it('straight 5: Rainbow Cannon with n ammo, hits any color, never merges; clears 5x5',()=>{
+    const G=setup(base);for(let c=0;c<5;c++)G.cells[2][c].color='R';
+    G.state='fall';G.timer=0;step(G,1/60);
+    for(let i=0;i<200&&G.state!=='fall';i++)step(G,1/60);
+    expect(G.stats.specials.rainbow).toBe(1);
+    expect(G.stats.cleared).toBe(4*5);         // rows 0..4 x cols 0..4 minus the line
+    G.wy=-50;for(let i=0;i<60;i++)step(G,1/60);
+    const k=G.slots.find(s=>s.cannon);expect(k.cannon.special).toBe('rainbow');expect(k.cannon.ammo).toBe(5);
+    land(G,'R',3);step(G,1/60);
+    expect(G.slots.filter(s=>s.cannon).length).toBe(2);
+    G.wy=6;for(let i=0;i<30;i++)step(G,1/60);
+    expect(G.stats.shots).toBeGreaterThan(0);
+  });
+  it('board clear can be turned off',()=>{
+    const G=newGame(big(),{seed:5,boardClear:false});settle(G);G.wy=6;paint(G,base);for(let c=0;c<5;c++)G.cells[2][c].color='R';
+    G.state='fall';G.timer=0;step(G,1/60);for(let i=0;i<200&&G.state!=='fall';i++)step(G,1/60);
+    expect(G.stats.cleared).toBe(0);
+  });
+  it('bot still plays levels with specials',()=>{
+    const r=simulate(demo,{seed:3});expect(['win','lose','timeout']).toContain(r.result);
+  });
+});
