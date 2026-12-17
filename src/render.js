@@ -27,6 +27,16 @@ function cube(g,x,y,s,hex,alpha){
   g.fillStyle='rgba(255,255,255,.5)';g.beginPath();g.ellipse(x+s*0.32,y+s*0.24,s*0.18,s*0.08,-0.35,0,Math.PI*2);g.fill();
   g.globalAlpha=1;
 }
+/* gold key drawn on a cube (key rule for locked slots) */
+function keyIcon(g,cx,cy,s,t=0){
+  g.save();g.translate(cx,cy);g.rotate(-0.6+0.12*Math.sin(t*4));const u=s/22;
+  g.lineWidth=2.2*u;g.strokeStyle='#5a3a00';g.fillStyle='#ffd93d';
+  g.beginPath();g.arc(-5*u,0,4.6*u,0,Math.PI*2);g.fill();g.stroke();
+  g.fillRect(-1*u,-1.6*u,11*u,3.2*u);g.strokeRect(-1*u,-1.6*u,11*u,3.2*u);
+  g.fillRect(6*u,1.6*u,2.4*u,3.4*u);g.strokeRect(6*u,1.6*u,2.4*u,3.4*u);
+  g.fillStyle='#5a3a00';g.beginPath();g.arc(-5*u,0,1.7*u,0,Math.PI*2);g.fill();
+  g.restore();
+}
 export const FONT='"Baloo 2","Be Vietnam Pro",system-ui,sans-serif';
 function label(g,txt,x,y,size,fill,stroke){g.font=`800 ${size}px ${FONT}`;g.textAlign='center';g.textBaseline='middle';
   if(stroke){g.lineWidth=Math.max(2,size/5);g.strokeStyle=stroke;g.strokeText(txt,x,y);}g.fillStyle=fill;g.fillText(txt,x,y);}
@@ -75,9 +85,12 @@ export function draw(g,G,L,ui){
     rr(g,x,y,L.sw,SLOT_H,12);g.fillStyle='rgba(0,0,0,.3)';g.fill();
     if(sl.lock>0){g.fillStyle='rgba(255,255,255,.12)';rr(g,x,y,L.sw,SLOT_H,12);g.fill();
       const cx=x+L.sw/2,cy=y+SLOT_H/2;g.strokeStyle='#C9D2E8';g.lineWidth=3;g.beginPath();g.arc(cx,cy-6,7,Math.PI,0);g.stroke();
-      const lc=sl.lockColor?colorHex(sl.lockColor):'#C9D2E8';
-      if(sl.lockColor){g.strokeStyle=lc;g.lineWidth=2.5;rr(g,x+1,y+1,L.sw-2,SLOT_H-2,11);g.stroke();g.strokeStyle='#C9D2E8';g.lineWidth=3;}
-      rr(g,cx-11,cy-6,22,18,4);g.fillStyle=lc;g.fill();label(g,String(sl.lock),cx,cy+3,12,'#2a2350');return;}
+      const keyMode=G.opt.keys,lc=!keyMode&&sl.lockColor?colorHex(sl.lockColor):'#C9D2E8';
+      if(!keyMode&&sl.lockColor){g.strokeStyle=lc;g.lineWidth=2.5;rr(g,x+1,y+1,L.sw-2,SLOT_H-2,11);g.stroke();g.strokeStyle='#C9D2E8';g.lineWidth=3;}
+      rr(g,cx-11,cy-6,22,18,4);g.fillStyle=lc;g.fill();label(g,String(sl.lock),cx,cy+3,12,'#2a2350');
+      // key rule: a small key marks the slot the next key will open
+      if(keyMode&&G.slots.reduce((j,q,n)=>q.lock>0&&(j<0||q.lock<G.slots[j].lock)?n:j,-1)===i)keyIcon(g,x+L.sw-12,y+12,14);
+      return;}
     const k=sl.cannon;
     if(!k){g.setLineDash([4,4]);g.strokeStyle='rgba(255,255,255,.3)';g.lineWidth=1.5;rr(g,x+1,y+1,L.sw-2,SLOT_H-2,11);g.stroke();g.setLineDash([]);return;}
     const hex=colorHex(k.color),cx=x+L.sw/2,cy=y+SLOT_H/2,sc=1+0.2*Math.sin((k.pop||0)*Math.PI);
@@ -106,6 +119,10 @@ export function draw(g,G,L,ui){
       const sel=ui.sel&&ui.sel[0]===r&&ui.sel[1]===c,hint=ui.hint&&ui.hint.some(([a,b])=>a===r&&b===c)&&Math.floor(G.t*2.5)%2;
       if(sel||hint){g.fillStyle=sel?'rgba(255,255,255,.28)':'rgba(255,216,77,.3)';rr(g,px+1,py+1,L.bc-2,L.bc-2,L.bc*0.25);g.fill();}
       const ss=bs*k;cube(g,px+(L.bc-ss)/2,py+(L.bc-ss)/2,ss,colorHex(x.color));
+      if(x.key){if(x.keyPop)x.keyPop=Math.max(0,x.keyPop-0.04);
+        const cx=px+L.bc/2,cy=py+L.bc/2,pk=1+0.5*(x.keyPop||0)+0.06*Math.sin(G.t*5);
+        g.globalAlpha=0.35+0.25*Math.sin(G.t*5);g.fillStyle='#fff3b0';g.beginPath();g.arc(cx,cy,bs*0.48,0,Math.PI*2);g.fill();g.globalAlpha=1;
+        keyIcon(g,cx,cy,bs*0.62*pk,G.t);}
     }else if(x.kind==='choco'){
       rr(g,px+bo,py+bo,bs,bs,bs*0.18);g.fillStyle='#6B3E22';g.fill();
       g.strokeStyle='#4A2A16';g.lineWidth=2;g.beginPath();g.moveTo(px+L.bc/2,py+bo+3);g.lineTo(px+L.bc/2,py+L.bc-bo-3);g.moveTo(px+bo+3,py+L.bc/2);g.lineTo(px+L.bc-bo-3,py+L.bc/2);g.stroke();

@@ -1980,22 +1980,22 @@
       "GOYYYYOG",
       "ROOOOOOR",
       "OBROORBO",
-      "GOO..OOG",
-      "YGB..BGY",
-      "GYGBBGYG",
-      "OROOOORO",
-      "OGOGGOGO"
+      "GOOGGOOG",
+      "YGBYYBGY",
+      "GYGRRGYG",
+      "ORO..ORO",
+      "OGO..OGO"
     ],
     "BoardElements": [
       "221..122",
       "211..112",
       "111..111",
       "........",
-      "...TT...",
-      "...TT...",
+      "........",
+      "........",
       "111..111",
-      "211..112",
-      "221..122"
+      "211TT112",
+      "221TT122"
     ],
     "TrayBottles": [
       "RBGO"

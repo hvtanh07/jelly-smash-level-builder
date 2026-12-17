@@ -29,15 +29,35 @@ describe('rules',()=>{
     expect(pickTarget(G,'B').queen).toBe(true);
     expect(available(G,'G')).toBe(3+demo.QueenHp);
   });
-  it('locked slots count down for each cannon that enters a slot',()=>{
+  it('key rule: 1 key cube while a slot is locked; clearing it opens the lowest lock, then a new key appears',()=>{
+    const G=newGame(mini({SlotLocks:'00021'}),{seed:3});settle(G);
+    const keys=()=>G.cells.flat().filter(x=>x&&x.kind==='cube'&&x.key);
+    expect(keys().length).toBe(1);
+    for(let i=0;i<3;i++){
+      const at=G.cells.flatMap((row,r)=>row.map((x,c)=>x&&x.key?[r,c]:null)).find(Boolean);
+      G.cells.forEach((row,r)=>row.forEach((x,c)=>{x.color='RBGY'[(r*2+c)%4];}));   // no line anywhere
+      const c=Math.min(at[1],3),k=G.cells[at[0]][at[1]].color;
+      for(let x=c;x<c+3;x++)G.cells[at[0]][x].color=k;
+      G.state='fall';G.timer=0;G.initialFall=false;settle(G);
+    }
+    expect(G.slots.map(s=>s.lock)).toEqual([0,0,0,0,0]);
+    expect(keys().length).toBe(0);
+    expect(G.stats.keys).toBe(3);
+  });
+  it('key rule: a cannon entering a slot no longer counts a lock down',()=>{
     const G=newGame(mini({SlotLocks:'00012'}),{seed:1});settle(G);G.wy=-5;
+    land(G,'R',3);step(G,1/60);
+    expect(G.slots.map(s=>s.lock)).toEqual([0,0,0,1,2]);
+  });
+  it('locked slots count down for each cannon that enters a slot',()=>{
+    const G=newGame(mini({SlotLocks:'00012'}),{seed:1,keys:false});settle(G);G.wy=-5;
     land(G,'R',3);step(G,1/60);
     expect(G.slots.map(s=>s.lock)).toEqual([0,0,0,0,1]);
     land(G,'B',3);step(G,1/60);
     expect(G.slots.map(s=>s.lock)).toEqual([0,0,0,0,0]);
   });
   it('a color lock counts down only for matches of its color',()=>{
-    const G=newGame(mini({SlotLocks:'00012',SlotLockColors:'...BR'}),{seed:1});settle(G);G.wy=-5;
+    const G=newGame(mini({SlotLocks:'00012',SlotLockColors:'...BR'}),{seed:1,keys:false});settle(G);G.wy=-5;
     land(G,'G',3);step(G,1/60);
     expect(G.slots.map(s=>s.lock)).toEqual([0,0,0,1,2]);
     land(G,'R',3);step(G,1/60);
@@ -46,7 +66,7 @@ describe('rules',()=>{
     expect(G.slots.map(s=>s.lock)).toEqual([0,0,0,0,0]);
   });
   it('a color lock still counts a match whose cannon is lost',()=>{
-    const G=newGame(mini({SlotCount:2,SlotLocks:'02',SlotLockColors:'.B'}),{seed:1});settle(G);G.wy=-5;
+    const G=newGame(mini({SlotCount:2,SlotLocks:'02',SlotLockColors:'.B'}),{seed:1,keys:false});settle(G);G.wy=-5;
     land(G,'R',3);step(G,1/60);land(G,'B',3);step(G,1/60);   // slot 1 holds red, so the blue cannon is lost
     expect(G.stats.lost).toBe(1);
     expect(G.slots[1].lock).toBe(1);

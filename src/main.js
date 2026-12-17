@@ -17,7 +17,7 @@ const inFrame=(()=>{try{return window.self!==window.top;}catch(e){return true;}}
 let levels=[],cur=0,tab='level',mode='edit';
 let undo=[],redo=[],lastSnap='';
 let tool='color',brushColor='R',brushHp=1;
-let prefs={chocoLayers:3,chocoStarves:true,boardClear:true,swapOnlySpecials:true,botRuns:20,botThink:0.5,zoom:'width'};
+let prefs={chocoLayers:3,chocoStarves:true,boardClear:true,swapOnlySpecials:true,keys:true,botRuns:20,botThink:0.5,zoom:'width'};
 let chocoBrush='3';
 const L=()=>levels[cur];
 
@@ -305,7 +305,7 @@ function renderPane(){
       <p class="hint">On: new cubes only get the colors of the ants in view, with no 4-color minimum. Use it to start a level with few colors and add more later in the wall.</p>
       <h3>Cannon slots</h3>
       <div class="fields">${fld('Slots','SlotCount',num('fSlots',lv.SlotCount,'min="1" max="9"'))}</div>
-      <p class="hint">Locked Slot <code>SlotLocks</code>: the count before it opens. 0 = open. Pick a color to make it a color lock (<code>SlotLockColors</code>): only matches of that color count it down. No color: every cannon that enters a slot counts (old rule). A lock of 10 or more is saved as numbers split by commas, e.g. <code>0,0,2,10</code>. You can also click a slot in the design view (Shift-click counts down).</p>
+      <p class="hint">Locked Slot <code>SlotLocks</code>: the count before it opens. 0 = open. With the key rule (Board tab, on by default) the count is the keys it needs. Color (<code>SlotLockColors</code>) is only used with the key rule off: only matches of that color count it down; no color: every cannon that enters a slot counts. A lock of 10 or more is saved as numbers split by commas, e.g. <code>0,0,2,10</code>. You can also click a slot in the design view (Shift-click counts down).</p>
       <div class="locks">${Array.from({length:+lv.SlotCount||0},(_,i)=>`<label class="fld"><span>Slot ${i+1}</span><input type="number" min="0" max="99" data-lock="${i}" value="${locks[i]||0}"><select data-lockc="${i}"><option value=".">any color</option>${[...String(lv.Colors)].map(k=>`<option value="${k}" ${String(lv.SlotLockColors||'')[i]===k?'selected':''}>${esc(colorName(k))}</option>`).join('')}</select></label>`).join('')}</div>
       <h3>Elements in this level</h3>${elementSummary(lv)}
       <h3>Keys</h3><div class="keys"><kbd>P</kbd><span>Design / Play test</span><kbd>Ctrl Z</kbd><span>Undo</span><kbd>C H Q E</kbd><span>Wall tools: Color, HP, Queen, Erase</span><kbd>B X T K</kbd><span>Board tools: Cell, Chocolate, Tray, Fixed jelly</span><kbd>1–8</kbd><span>Pick color or HP</span></div>`;
@@ -366,7 +366,10 @@ function renderPane(){
       <p class="hint">GDD 1.2: straight 4 throws 1 Piercing Bomb, T/L throws a Blast Bomb, straight 5+ makes a Rainbow Cannon.</p>
       <label class="chk"><input type="checkbox" id="bSwapOnly" ${prefs.swapOnlySpecials?'checked':''}> Only the player's swap makes specials (cascades make plain cannons)</label>
       <label class="chk"><input type="checkbox" id="bClearFx" ${prefs.boardClear?'checked':''}> Special matches also clear the board</label>
-      <p class="hint">Straight 4 clears its row (horizontal) or column (vertical), T/L clears 1 row + 1 column, straight 5+ clears 5×5. Center = the swapped cube, else the T/L corner or the middle of the line. Only jelly cubes are cleared; they make no cannon.</p>`;
+      <p class="hint">Straight 4 clears its row (horizontal) or column (vertical), T/L clears 1 row + 1 column, straight 5+ clears 5×5. Center = the swapped cube, else the T/L corner or the middle of the line. Only jelly cubes are cleared; they make no cannon.</p>
+      <h3>Locked Slot</h3>
+      <label class="chk"><input type="checkbox" id="bKeys" ${prefs.keys?'checked':''}> Key rule: 1 cube carries a key; clearing it opens 1 step of a lock</label>
+      <p class="hint">GDD 1.4 (on): while a slot is locked, exactly 1 cube on the board carries a key (never chocolate or a tray) and falls with it. Clearing that cube, by a match or a special's board clear, takes 1 off the locked slot with the fewest left (leftmost on a tie); then a new key appears on a random cube, until every slot is open. Off: old count-down (color lock or every cannon).</p>`;
     $('#bW').addEventListener('change',e=>{resizeBoard(lv,Math.max(3,Math.min(12,+e.target.value||3)),lv.BoardHeight);commit();renderAll();});
     $('#bH').addEventListener('change',e=>{resizeBoard(lv,lv.BoardWidth,Math.max(3,Math.min(12,+e.target.value||3)));commit();renderAll();});
     $('#bMirror').addEventListener('click',()=>{const before=trayMap(lv);lv.BoardRows=lv.BoardRows.map(r=>{const h=Math.floor(r.length/2);return r.slice(0,r.length-h)+[...r.slice(0,h)].reverse().join('');});
@@ -378,6 +381,7 @@ function renderPane(){
     $('#bStarve').addEventListener('change',e=>{prefs.chocoStarves=e.target.checked;savePrefs();});
     $('#bSwapOnly').addEventListener('change',e=>{prefs.swapOnlySpecials=e.target.checked;savePrefs();});
     $('#bClearFx').addEventListener('change',e=>{prefs.boardClear=e.target.checked;savePrefs();});
+    $('#bKeys').addEventListener('change',e=>{prefs.keys=e.target.checked;savePrefs();});
     $('#bLayers').addEventListener('change',e=>{prefs.chocoLayers=Math.max(1,Math.min(9,+e.target.value||3));savePrefs();renderEdit();syncTools();});
   }
   else if(tab==='tuning'){
@@ -480,7 +484,7 @@ function runBot(){
   const tick=()=>{
     if(job!==botJob||!$('#botOut'))return;
     const t0=performance.now();
-    while(res.length<n&&performance.now()-t0<40)res.push(simulate(lv,{seed:1000+res.length,think:prefs.botThink,chocoLayers:prefs.chocoLayers,chocoStarves:prefs.chocoStarves,boardClear:prefs.boardClear,swapOnlySpecials:prefs.swapOnlySpecials}));
+    while(res.length<n&&performance.now()-t0<40)res.push(simulate(lv,{seed:1000+res.length,think:prefs.botThink,chocoLayers:prefs.chocoLayers,chocoStarves:prefs.chocoStarves,boardClear:prefs.boardClear,swapOnlySpecials:prefs.swapOnlySpecials,keys:prefs.keys}));
     const w=res.filter(r=>r.result==='win'),avg=(a,f)=>a.length?a.reduce((s,r)=>s+f(r),0)/a.length:0;
     $('#botOut').innerHTML=`<table class="tally"><tbody>
       <tr><td>Runs</td><td>${res.length}/${n}</td></tr>
@@ -508,7 +512,7 @@ function setMode(m){
 $('#modeEdit').addEventListener('click',()=>setMode('edit'));
 $('#modePlay').addEventListener('click',()=>{if(check(L()).some(i=>i.lvl==='bad')){toast('This level has errors. Open the Check tab.');tab='check';renderPane();return;}setMode('play');});
 function startGame(){
-  const seed=+$('#pSeed').value;G=newGame(clone(L()),{seed:isFinite(seed)?seed:1,chocoLayers:prefs.chocoLayers,chocoStarves:prefs.chocoStarves,boardClear:prefs.boardClear,swapOnlySpecials:prefs.swapOnlySpecials});GL=layoutOf(G);
+  const seed=+$('#pSeed').value;G=newGame(clone(L()),{seed:isFinite(seed)?seed:1,chocoLayers:prefs.chocoLayers,chocoStarves:prefs.chocoStarves,boardClear:prefs.boardClear,swapOnlySpecials:prefs.swapOnlySpecials,keys:prefs.keys});GL=layoutOf(G);
   ui={sel:null,hint:null,pops:[],flashes:[],dark:false};idle=0;botWait=prefs.botThink;banner();sizeCanvas();syncBoost();
 }
 function sizeCanvas(){
