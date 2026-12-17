@@ -2404,8 +2404,8 @@
     "BoardRows": [
       "##OG#GO##",
       "#GOYGYOG#",
-      "G..YOY..G",
-      "O..RGR..O",
+      "#..YOY..#",
+      "#..RGR..#",
       "#GOBYBOG#",
       "GBGOGOGBG",
       "BGRYBYRGB",
@@ -3276,8 +3276,8 @@
     "BoardRows": [
       "##YOGOY##",
       "#RBRBRBR#",
-      "B..GRG..B",
-      "R..YBY..R",
+      "#..GRG..#",
+      "#..YBY..#",
       "#YGRGRGY#",
       "##RGBGR##",
       "##OBRBO##",
