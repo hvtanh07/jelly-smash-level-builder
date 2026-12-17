@@ -34,11 +34,12 @@ describe('rules',()=>{
     const keys=()=>G.cells.flat().filter(x=>x&&x.kind==='cube'&&x.key);
     expect(keys().length).toBe(1);
     for(let i=0;i<3;i++){
+      expect(keys().length).toBe(1);
       const at=G.cells.flatMap((row,r)=>row.map((x,c)=>x&&x.key?[r,c]:null)).find(Boolean);
       G.cells.forEach((row,r)=>row.forEach((x,c)=>{x.color='RBGY'[(r*2+c)%4];}));   // no line anywhere
       const c=Math.min(at[1],3),k=G.cells[at[0]][at[1]].color;
       for(let x=c;x<c+3;x++)G.cells[at[0]][x].color=k;
-      G.state='fall';G.timer=0;G.initialFall=false;settle(G);
+      G.state='fall';G.timer=0;G.initialFall=false;settle(G);for(let t=0;t<600&&G.state!=='idle';t++)step(G,1/60);
     }
     expect(G.slots.map(s=>s.lock)).toEqual([0,0,0,0,0]);
     expect(keys().length).toBe(0);
