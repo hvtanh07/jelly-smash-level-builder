@@ -8,7 +8,7 @@ export const ammoFor=n=>2*n-3;            // GDD 1.2: ammo = 2n − 3
 export const BOTTLE_BONUS=5;               // GDD 1.4 Jelly Bottle
 export const BOMB_AMMO=15;                 // GDD 1.5 Bomb
 export const RAINBOW='*';                  // color of a Rainbow Cannon: hits any ant
-export const PIERCE_BOMBS=3,PIERCE_DEPTH=3; // GDD 1.2 Piercing Bombs: 3 bombs x up to 3 ants
+export const PIERCE_BOMBS=1,PIERCE_DEPTH=3; // Piercing Bomb: 1 bomb x up to 3 ants (user 2026-12-17; GDD had 3 bombs)
 /* GDD 1.2 Match shapes. Straight = all cubes in one row or one column.
    line of 3 -> cannon; straight 4 -> Piercing Bombs ('pierce'); T/L (not straight) -> Blast Bomb ('blast');
    straight 5+ -> Rainbow Cannon ('rainbow'). */
@@ -423,8 +423,8 @@ function updateShots(G,dt){
 }
 /* ---------- thrown bombs (GDD 1.2) ---------- */
 const left=a=>a.alive&&a.hp-a.pend>0;
-/* Piercing Bombs: the front ants in view of the 3 columns whose front ant is lowest (ties random);
-   each bomb hits its target, then the next 2 living ants up the column. Any color, 1 hit = 1 shot. */
+/* Piercing Bomb: the front ant in view of the column whose front ant is lowest (ties random);
+   the bomb hits its target, then the next 2 living ants up the column. Any color, 1 hit = 1 shot. */
 function throwPierce(G,at){
   const fronts=[];
   for(let c=0;c<G.C;c++){let a=null;for(let r=G.R-1;r>=0;r--){const id=G.cellAnt[r][c];if(id>=0&&left(G.ants[id])){a=G.ants[id];break;}}

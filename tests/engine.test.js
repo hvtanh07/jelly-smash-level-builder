@@ -171,7 +171,7 @@ describe('special matches (GDD 1.2) and board clears',()=>{
     for(let i=0;i<200&&G.state!=='fall';i++)step(G,1/60);
     expect(G.stats.specials.pierce).toBe(1);
     expect(G.stats.cleared).toBe(2);           // the 2 other cubes in row 0
-    expect(G.shots.length).toBe(9);            // 3 bombs x 3 ants
+    expect(G.shots.length).toBe(3);            // 1 bomb x 3 ants
     expect(G.slots.every(s=>!s.cannon)&&G.flights.length===0).toBe(true);
   });
   it('vertical straight 4 clears its column',()=>{
