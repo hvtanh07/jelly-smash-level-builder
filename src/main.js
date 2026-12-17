@@ -17,7 +17,7 @@ const inFrame=(()=>{try{return window.self!==window.top;}catch(e){return true;}}
 let levels=[],cur=0,tab='level',mode='edit';
 let undo=[],redo=[],lastSnap='';
 let tool='color',brushColor='R',brushHp=1;
-let prefs={chocoLayers:3,chocoStarves:true,boardClear:true,botRuns:20,botThink:0.5,zoom:'width'};
+let prefs={chocoLayers:3,chocoStarves:true,boardClear:true,swapOnlySpecials:true,botRuns:20,botThink:0.5,zoom:'width'};
 let chocoBrush='3';
 const L=()=>levels[cur];
 
@@ -364,6 +364,7 @@ function renderPane(){
       <p class="hint">GDD rule (on): no new cubes fall through a blocker; the cells under it fill from the upper-left or upper-right cube. Turn off to compare: those cells refill on their own.</p>
       <h3>Special matches</h3>
       <p class="hint">GDD 1.2: straight 4 throws Piercing Bombs, T/L throws a Blast Bomb, straight 5+ makes a Rainbow Cannon.</p>
+      <label class="chk"><input type="checkbox" id="bSwapOnly" ${prefs.swapOnlySpecials?'checked':''}> Only the player's swap makes specials (cascades make plain cannons)</label>
       <label class="chk"><input type="checkbox" id="bClearFx" ${prefs.boardClear?'checked':''}> Special matches also clear the board</label>
       <p class="hint">Straight 4 clears its row (horizontal) or column (vertical), T/L clears 1 row + 1 column, straight 5+ clears 5×5. Center = the swapped cube, else the T/L corner or the middle of the line. Only jelly cubes are cleared; they make no cannon.</p>`;
     $('#bW').addEventListener('change',e=>{resizeBoard(lv,Math.max(3,Math.min(12,+e.target.value||3)),lv.BoardHeight);commit();renderAll();});
@@ -375,6 +376,7 @@ function renderPane(){
     $('#bClear').addEventListener('click',()=>{lv.BoardElements=lv.BoardElements.map(r=>'.'.repeat(r.length));lv.TrayBottles=[];commit();renderAll();});
     $$('[data-tray]').forEach(s=>s.addEventListener('change',e=>{const i=+e.target.dataset.tray,j=+e.target.dataset.b;lv.TrayBottles[i]=setCh(String(lv.TrayBottles[i]||'').padEnd(4,lv.Colors[0]||'R'),j,e.target.value);commit();renderEdit();refreshChecks();}));
     $('#bStarve').addEventListener('change',e=>{prefs.chocoStarves=e.target.checked;savePrefs();});
+    $('#bSwapOnly').addEventListener('change',e=>{prefs.swapOnlySpecials=e.target.checked;savePrefs();});
     $('#bClearFx').addEventListener('change',e=>{prefs.boardClear=e.target.checked;savePrefs();});
     $('#bLayers').addEventListener('change',e=>{prefs.chocoLayers=Math.max(1,Math.min(9,+e.target.value||3));savePrefs();renderEdit();syncTools();});
   }
@@ -478,7 +480,7 @@ function runBot(){
   const tick=()=>{
     if(job!==botJob||!$('#botOut'))return;
     const t0=performance.now();
-    while(res.length<n&&performance.now()-t0<40)res.push(simulate(lv,{seed:1000+res.length,think:prefs.botThink,chocoLayers:prefs.chocoLayers,chocoStarves:prefs.chocoStarves,boardClear:prefs.boardClear}));
+    while(res.length<n&&performance.now()-t0<40)res.push(simulate(lv,{seed:1000+res.length,think:prefs.botThink,chocoLayers:prefs.chocoLayers,chocoStarves:prefs.chocoStarves,boardClear:prefs.boardClear,swapOnlySpecials:prefs.swapOnlySpecials}));
     const w=res.filter(r=>r.result==='win'),avg=(a,f)=>a.length?a.reduce((s,r)=>s+f(r),0)/a.length:0;
     $('#botOut').innerHTML=`<table class="tally"><tbody>
       <tr><td>Runs</td><td>${res.length}/${n}</td></tr>
@@ -506,7 +508,7 @@ function setMode(m){
 $('#modeEdit').addEventListener('click',()=>setMode('edit'));
 $('#modePlay').addEventListener('click',()=>{if(check(L()).some(i=>i.lvl==='bad')){toast('This level has errors. Open the Check tab.');tab='check';renderPane();return;}setMode('play');});
 function startGame(){
-  const seed=+$('#pSeed').value;G=newGame(clone(L()),{seed:isFinite(seed)?seed:1,chocoLayers:prefs.chocoLayers,chocoStarves:prefs.chocoStarves,boardClear:prefs.boardClear});GL=layoutOf(G);
+  const seed=+$('#pSeed').value;G=newGame(clone(L()),{seed:isFinite(seed)?seed:1,chocoLayers:prefs.chocoLayers,chocoStarves:prefs.chocoStarves,boardClear:prefs.boardClear,swapOnlySpecials:prefs.swapOnlySpecials});GL=layoutOf(G);
   ui={sel:null,hint:null,pops:[],flashes:[],dark:false};idle=0;botWait=prefs.botThink;banner();sizeCanvas();syncBoost();
 }
 function sizeCanvas(){

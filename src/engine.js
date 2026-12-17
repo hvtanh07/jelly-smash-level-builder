@@ -22,7 +22,7 @@ export const praise=n=>n>=10?'Epic':n>=8?'Extreme':n>=6?'Amazing':n>=5?'Great':'
 export function newGame(lv,opt={}){
   const rng=mulberry32(opt.seed==null?(Math.random()*1e9)|0:opt.seed);
   const rows=lv.WallRows||[],R=rows.length,C=Math.max(0,...rows.map(r=>r.length));
-  const G={lv,rng,opt:{chocoLayers:3,chocoStarves:false,...opt,boardClear:opt.boardClear!==false},t:0,started:false,over:null,events:[],
+  const G={lv,rng,opt:{chocoLayers:3,chocoStarves:false,...opt,boardClear:opt.boardClear!==false,swapOnlySpecials:opt.swapOnlySpecials!==false},t:0,started:false,over:null,events:[],
     R,C,wy:+lv.WallStartVisibleRows||0,boost:1,ants:[],cellAnt:[],
     BW:+lv.BoardWidth,BH:+lv.BoardHeight,cells:[],trays:[],state:'idle',timer:0,swapPair:null,holdGroups:null,
     slots:[],flights:[],shots:[],volleys:[],hint:null,goodCols:'',
@@ -271,7 +271,10 @@ function clearArea(G,g){
 }
 function startHold(G,groups,swap){G.holdGroups=groups;G.state='hold';G.timer=+G.lv.MatchHold||0;
   const inAny=(r,c)=>groups.some(g=>g.cells.some(([a,b])=>a===r&&b===c));
-  for(const g of groups){g.shape=shapeOf(g.cells);g.center=g.shape.kind?centerOf(G,g,swap):null;
+  for(const g of groups){g.shape=shapeOf(g.cells);
+    // swapOnlySpecials (2026-12-17, user): cascades make plain cannons; only the player's swap makes a special
+    if(g.shape.kind&&!swap&&G.opt.swapOnlySpecials)g.shape={kind:null,dir:g.shape.dir};
+    g.center=g.shape.kind?centerOf(G,g,swap):null;
     g.clear=g.shape.kind&&G.opt.boardClear?clearArea(G,g).filter(([r,c])=>!inAny(r,c)):[];}
   groups.forEach(g=>[...g.cells,...g.clear].forEach(([r,c])=>{G.cells[r][c].dying=true;}));}
 function neighbors(G,cells){
@@ -569,7 +572,7 @@ export function botMove(G){
   return bs<0?null:best;
 }
 export function simulate(lv,opt={}){
-  const G=newGame(lv,{seed:opt.seed,chocoLayers:opt.chocoLayers,chocoStarves:opt.chocoStarves,boardClear:opt.boardClear});
+  const G=newGame(lv,{seed:opt.seed,chocoLayers:opt.chocoLayers,chocoStarves:opt.chocoStarves,boardClear:opt.boardClear,swapOnlySpecials:opt.swapOnlySpecials});
   const dt=opt.dt||1/30,maxT=opt.maxTime||900,think=opt.think==null?0.5:opt.think;
   let wait=think;
   while(!G.over&&G.t<maxT){

@@ -156,7 +156,7 @@ describe('special matches (GDD 1.2) and board clears',()=>{
   const paint=(G,rows)=>rows.forEach((row,r)=>[...row].forEach((k,c)=>{G.cells[r][c]={kind:'cube',color:k};}));
   const base=['BGYBGY','GYBGYB','YBGYBG','BGYBGY','GYBGYB','YBGYBG'];
   const big=()=>mini({WallRows:Array(6).fill('RBGYRBGY'),WallHp:Array(6).fill('11111111'),LoseDepthCells:12});
-  const setup=rows=>{const G=newGame(big(),{seed:5});settle(G);G.wy=6;paint(G,rows);return G;};
+  const setup=(rows,o={})=>{const G=newGame(big(),{seed:5,...o});settle(G);G.wy=6;paint(G,rows);return G;};
   it('shapes: line 3 cannon, straight 4 pierce, straight 5 rainbow, T/L blast',async()=>{
     const {shapeOf}=await import('../src/engine.js');
     expect(shapeOf([[0,0],[0,1],[0,2]]).kind).toBe(null);
@@ -182,14 +182,14 @@ describe('special matches (GDD 1.2) and board clears',()=>{
     expect(G.stats.cleared).toBe(2);           // rows 4 and 5 of column 4
   });
   it('T shape: Blast Bomb + clears 1 row and 1 column through the center',()=>{
-    const G=setup(base);[[0,1],[0,2],[0,3],[1,2],[2,2]].forEach(([r,c])=>G.cells[r][c].color='R');
+    const G=setup(base,{swapOnlySpecials:false});[[0,1],[0,2],[0,3],[1,2],[2,2]].forEach(([r,c])=>G.cells[r][c].color='R');
     G.state='fall';G.timer=0;step(G,1/60);     // cascade path: no swap, center = T crossing (0,2)
     for(let i=0;i<200&&G.state!=='fall';i++)step(G,1/60);
     expect(G.stats.specials.blast).toBe(1);
     expect(G.stats.cleared).toBe(3+3);         // row 0: cols 0,4,5 ; column 2: rows 3,4,5
   });
   it('straight 5: Rainbow Cannon with n ammo, hits any color, never merges; clears 5x5',()=>{
-    const G=setup(base);for(let c=0;c<5;c++)G.cells[2][c].color='R';
+    const G=setup(base,{swapOnlySpecials:false});for(let c=0;c<5;c++)G.cells[2][c].color='R';
     G.state='fall';G.timer=0;step(G,1/60);
     for(let i=0;i<200&&G.state!=='fall';i++)step(G,1/60);
     expect(G.stats.specials.rainbow).toBe(1);
@@ -201,8 +201,15 @@ describe('special matches (GDD 1.2) and board clears',()=>{
     G.wy=6;for(let i=0;i<30;i++)step(G,1/60);
     expect(G.stats.shots).toBeGreaterThan(0);
   });
+  it('a cascade line of 5 makes a plain cannon when only swaps make specials (default)',()=>{
+    const G=setup(base);for(let c=0;c<5;c++)G.cells[2][c].color='R';
+    G.state='fall';G.timer=0;step(G,1/60);
+    for(let i=0;i<200&&G.state!=='fall';i++)step(G,1/60);
+    expect(G.stats.specials.rainbow).toBe(0);expect(G.stats.cleared).toBe(0);
+    expect(G.flights.length).toBe(1);expect(G.flights[0]).toMatchObject({color:'R',ammo:7});
+  });
   it('board clear can be turned off',()=>{
-    const G=newGame(big(),{seed:5,boardClear:false});settle(G);G.wy=6;paint(G,base);for(let c=0;c<5;c++)G.cells[2][c].color='R';
+    const G=newGame(big(),{seed:5,boardClear:false,swapOnlySpecials:false});settle(G);G.wy=6;paint(G,base);for(let c=0;c<5;c++)G.cells[2][c].color='R';
     G.state='fall';G.timer=0;step(G,1/60);for(let i=0;i<200&&G.state!=='fall';i++)step(G,1/60);
     expect(G.stats.cleared).toBe(0);
   });
